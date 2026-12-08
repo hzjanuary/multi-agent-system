@@ -13,8 +13,8 @@ names=()
 volumes=()
 PGPASSWORD=$(python3 -c 'import secrets; print(secrets.token_hex(24))')
 export PGPASSWORD
-POSTGRES_PASSWORD=$PGPASSWORD
-export POSTGRES_PASSWORD
+password_file="$private/synthetic-pg-password"
+password_mount=/run/maos-proof-pg-password
 
 cleanup() {
     local rc=$? n
@@ -24,7 +24,8 @@ cleanup() {
         if docker container inspect "$n" >/dev/null 2>&1; then rc=1; fi
     done
     mkdir -p "$private"
-    rm -f "$private/fixture.dump"
+    rm -f "$private/fixture.dump" "$password_file" || rc=1
+    if test -e "$password_file" || test -e "$private/fixture.dump"; then rc=1; fi
     for n in "${volumes[@]}"; do
         docker volume rm "$n" >/dev/null || rc=1
         if docker volume inspect "$n" >/dev/null 2>&1; then rc=1; fi
@@ -35,6 +36,12 @@ cleanup() {
     exit "$rc"
 }
 trap cleanup EXIT
+# Host parent is private; the container's UID 70 can read the file only through
+# the explicit read-only, single-file bind. No secret value enters Docker argv.
+test "$(stat -c '%a' "$private")" = 700
+test ! -e "$password_file"
+printf '%s' "$PGPASSWORD" > "$password_file"
+chmod 0444 "$password_file"
 new_volume() {
     local n=$1
     ! docker volume inspect "$n" >/dev/null 2>&1
@@ -70,9 +77,12 @@ start_pg() {
     fi
     docker run --detach --pull=never --name "$n" --network none --label "$label" \
       --mount "type=volume,source=$n,target=/var/lib/postgresql/data" \
-      --env POSTGRES_USER=proof --env POSTGRES_DB=proof --env POSTGRES_PASSWORD \
+      --mount "type=bind,source=$password_file,target=$password_mount,readonly" \
+      --env POSTGRES_USER=proof --env POSTGRES_DB=proof --env "POSTGRES_PASSWORD_FILE=$password_mount" \
       "${caps[@]}" "$image" >/dev/null
     check_live "$n" "$image"
+    test "$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/run/maos-proof-pg-password"}}{{.RW}}{{end}}{{end}}' "$n")" = false
+    docker exec --user 70:70 "$n" sh -ec 'test -r "$POSTGRES_PASSWORD_FILE"; test "$(stat -c %a "$POSTGRES_PASSWORD_FILE")" = 444'
     docker exec "$n" sh -ec 'test "$(stat -c "%u:%g:%a" "$PGDATA")" = 70:70:700'
     if test "$mode" = nonroot; then
         docker exec "$n" sh -ec 'test "$(id -u):$(id -g)" = 70:70; test "$(cat /proc/1/comm)" = postgres; grep -Eq "^CapEff:[[:space:]]+0+$" /proc/1/status; grep -Eq "^NoNewPrivs:[[:space:]]+1$" /proc/1/status'
