@@ -1,0 +1,44 @@
+# Standalone verification only; do not merge this with the production Compose file.
+name: maos-optional-verify
+services:
+  api:
+    image: localhost/maos-security:noble-proof-amd64
+    platform: linux/amd64
+    pull_policy: never
+    environment:
+      APP_ENV: testing
+      DATABASE_URL: ${MAOS_VERIFY_DB_DSN:?set a fresh synthetic PostgreSQL DSN}
+      JWT_SECRET_KEY: ${MAOS_VERIFY_JWT_SECRET:?set a fresh synthetic key}
+      REDIS_URL: ${MAOS_VERIFY_REDIS_DSN:?set a fresh synthetic Redis DSN}
+      LLM_PROVIDER: ollama
+      LLM_MODEL: isolated-no-inference
+      OLLAMA_BASE_URL: "http://127.0.0.1:9"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on: [postgres, redis]
+  postgres:
+    image: localhost/maos-pg16-nonroot:verify-amd64
+    platform: linux/amd64
+    pull_policy: never
+    user: "70:70"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      POSTGRES_USER: maosproof
+      POSTGRES_DB: maosproof
+      POSTGRES_PASSWORD: ${MAOS_VERIFY_DB_PASSWORD:?set a fresh synthetic hex password}
+    volumes:
+      - pg_test:/var/lib/postgresql/data
+  redis:
+    image: localhost/maos-redis742:narrow-proof-amd64
+    platform: linux/amd64
+    pull_policy: never
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      REDISCLI_AUTH: ${MAOS_VERIFY_REDIS_AUTH:?set a fresh synthetic verification password}
+    command: [sh, -ec, 'exec redis-server --save "" --appendonly no --requirepass "$$REDISCLI_AUTH"']
+networks:
+  default:
+    internal: true
+volumes:
+  pg_test:
