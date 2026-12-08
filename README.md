@@ -34,13 +34,15 @@ This open-source software is intended for development, experimentation and
 self-hosting. It has not been certified as secure for unrestricted public or
 enterprise production deployment.
 
-The recorded Docker runtime candidate uses **Debian Trixie**. Its latest recorded
-local vulnerability scan contains unresolved OS findings, including **HIGH**
+The historical v0.1.0 source-preview Docker runtime used **Debian Trixie**. Its
+recorded local vulnerability scan contains unresolved OS findings, including **HIGH**
 severity issues: **0 CRITICAL, 40 HIGH, 58 MEDIUM, 60 LOW and 1 UNKNOWN** across
 OS and Python packages. Six HIGH CVEs have affected components present; other
 HIGH rows include unresolved package attribution and concrete component-absence
 evidence. These findings have not been reclassified as fixed. The image security
-gate remains FAIL; source-preview publication is a separate owner decision.
+gate for that Debian artifact remains FAIL; source-preview publication is a
+separate owner decision. The production-backend candidate below is a separate
+artifact; it needs its own native Docker, install, and security gate evidence.
 
 Before deploying, modifying or exposing this application to the internet,
 review the source, dependencies, container configuration, authentication,
@@ -60,9 +62,14 @@ public issues.
 ## First installation
 
 Prerequisites: Git, Docker Engine and Compose v2 or a compatible newer Compose,
-and access to PostgreSQL/Redis images and Python package indexes during build.
-The verified container runtime is Debian Trixie on Linux/amd64. Use a fresh,
-isolated database; legacy product databases are not migrated automatically.
+and build access to Docker Hub, GHCR, the signed Ubuntu package snapshot and
+Python package indexes. The backend runtime candidate uses digest-pinned Ubuntu
+24.04 LTS (Noble) and distro CPython 3.12 from the signed 2026-12-08 UTC snapshot.
+The development and requirements stages keep the existing Python/Debian pin.
+Local rootless Podman Linux/amd64 evidence does not establish native Docker,
+ARM64, Docker Desktop, or full-stack release support. PostgreSQL, Redis and the
+optional Ollama profile are unchanged here. Use a fresh, isolated database;
+legacy product databases are not migrated automatically.
 A selected model must already be installed/reachable, or be an explicitly
 configured remote provider. Initialization does not download models or infer.
 
