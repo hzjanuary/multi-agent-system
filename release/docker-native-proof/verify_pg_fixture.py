@@ -1,5 +1,5 @@
 """Positive and negative synthetic archive checks, zero Docker interaction."""
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
 import gzip
 import hashlib
@@ -81,7 +81,7 @@ class Fixture(unittest.TestCase):
 
             def verify(e, cfg, *, compression=False, check_id=None):
                 cid = saved(p / "after.tar", e, cfg, compressed=compression)
-                with redirect_stdout(io.StringIO()):
+                with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
                     gate.verify(p / "before.tar", p / "after.tar", revision, "amd64", check_id or cid)
 
             verify(after, candidate, compression=True)
@@ -97,6 +97,26 @@ class Fixture(unittest.TestCase):
                 verify(after, {**deepcopy(candidate), "User": "0:0"})
             with self.assertRaisesRegex(ValueError, "actual Docker image ID"):
                 verify(after, candidate, check_id="sha256:"+"b"*64)
+
+
+    def test_diagnostic_remains_strict_and_has_no_raw_env(self):
+        expected = {"Env": ["LANG=official-value"], "User": "70:70"}
+        observed = {"Env": ["LANG=sentinel-private-value", "UNEXPECTED_SENTINEL=do-not-log"],
+                    "User": "70:70", "ArgsEscaped": True, "UnrecognizedSentinel": []}
+        sink = io.StringIO()
+        with redirect_stderr(sink), self.assertRaisesRegex(ValueError, "stock runtime config"):
+            gate.compare_runtime_config(expected, observed)
+        log = sink.getvalue()
+        for value in ("official-value", "sentinel-private-value", "UNEXPECTED_SENTINEL",
+                      "do-not-log", "UnrecognizedSentinel"):
+            self.assertNotIn(value, log)
+        fields = json.loads(log)["differences"]
+        self.assertEqual(fields["ArgsEscaped"]["expected"], {"present": False})
+        self.assertIs(fields["ArgsEscaped"]["observed"]["public_builder_flag"], True)
+        self.assertEqual(fields["Env"]["observed_items"]["unknown_count"], 1)
+        self.assertEqual(fields["Env"]["observed_items"]["known"]["LANG"][0]["index"], 0)
+        self.assertNotIn("User", fields)
+        gate.compare_runtime_config(expected, {**expected, "ArgsEscaped": False})
 
 
 if __name__ == "__main__":

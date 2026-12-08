@@ -15,6 +15,7 @@ import hashlib
 import json
 from pathlib import PurePosixPath
 import re
+import sys
 import tarfile
 
 
@@ -145,6 +146,63 @@ def read_layer(archive, state, links, *, forbid_whiteouts=False):
         state[name] = Item(info.type, info.uid, info.gid, info.mode, int(info.mtime), extra, content, (info.devmajor, info.devminor))
 
 
+
+def compare_runtime_config(expected, observed):
+    # Deliberately diagnostic only: preserve the previous exact equality and
+    # its one pre-existing representation normalization. Never log values.
+    actual = {k: v for k, v in observed.items() if not (k == "ArgsEscaped" and v is False)}
+    if actual == expected:
+        return
+
+    def fingerprint(value):
+        return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+
+    def typed(mapping, key):
+        if key not in mapping:
+            return {"present": False}
+        value = mapping[key]
+        row = {"present": True, "type": type(value).__name__, "sha256": fingerprint(value)}
+        if key == "ArgsEscaped" and type(value) is bool:
+            row["public_builder_flag"] = value
+        return row
+
+    safe = {
+        "ArgsEscaped", "Cmd", "Entrypoint", "Env", "ExposedPorts", "Healthcheck",
+        "Labels", "OnBuild", "Shell", "StopSignal", "User", "Volumes", "WorkingDir",
+    }
+    differences = {}
+    for k in sorted(set(expected) | set(actual)):
+        if typed(expected, k) != typed(actual, k):
+            label = k if k in safe else "unknown-field:" + fingerprint(k)
+            differences[label] = {"expected": typed(expected, k), "observed": typed(actual, k)}
+
+    # Known official keys only: when Env differs, log which indexed values
+    # changed as fingerprints, never the strings or unexpected key names.
+    if "Env" in differences:
+        known = {"PATH", "GOSU_VERSION", "LANG", "PG_MAJOR", "PG_VERSION",
+                 "PG_SHA256", "DOCKER_PG_LLVM_DEPS", "PGDATA"}
+
+        def env_receipt(cfg):
+            rows = cfg.get("Env", [])
+            if not isinstance(rows, list):
+                return {"not_list": True}
+            result = {}
+            unknown = 0
+            for index, item in enumerate(rows):
+                key = item.partition("=")[0] if isinstance(item, str) else None
+                if key in known:
+                    result.setdefault(key, []).append({"index": index, "sha256": fingerprint(item)})
+                else:
+                    unknown += 1
+            return {"known": result, "unknown_count": unknown}
+
+        differences["Env"]["expected_items"] = env_receipt(expected)
+        differences["Env"]["observed_items"] = env_receipt(actual)
+
+    print(json.dumps({"gate": "stock_runtime_config", "status": "FAIL", "differences": differences},
+                     sort_keys=True), file=sys.stderr)
+    raise ValueError("stock runtime config divergence")
+
 def verify(stock_tar, trial_tar, revision, architecture, expected_id):
     sid, stock, orig, orig_links = image(stock_tar)
     cid, trial, dest, dest_links = image(trial_tar, forbid_whiteouts=True)
@@ -163,7 +221,7 @@ def verify(stock_tar, trial_tar, revision, architecture, expected_id):
         "org.opencontainers.image.revision": revision,
         "org.opencontainers.image.title": "Multi-Agent OS PostgreSQL 16 nonroot",
     }
-    check({k: v for k, v in trial["config"].items() if not (k == "ArgsEscaped" and v is False)} == expected_config, "stock runtime config divergence")
+    compare_runtime_config(expected_config, trial["config"])
     check(orig[GOSU].kind == tarfile.REGTYPE and orig[SU_EXEC].kind == tarfile.SYMTYPE and orig[SU_EXEC].content == "gosu", "stock helper changed")
     for image_path, entry in dest.items():
         check("gosu" not in PurePosixPath(image_path).name.lower() and not (
