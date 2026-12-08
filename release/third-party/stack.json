@@ -6,8 +6,10 @@
   },
   "python_dependencies": "See actual installed inventory and complete notice files; MPL, Apache, BSD and other declarations are not replaced by MIT.",
   "base_os": {
-    "image": "python:3.12-slim@sha256:12316debbfb86890f6b2d825820612741ba527ad5a44e3902759141d572bfe8f",
-    "licenses": "Python PSF license plus individual Debian component copyright/common-license files; image inventory enumerates installed versions and locations."
+    "image": "docker.io/library/ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391",
+    "python_runtime": "Ubuntu-dpkg python3.12 3.12.3-1ubuntu0.18 (Python 3.12; production runtime only)",
+    "package_snapshot": "https://snapshot.ubuntu.com/ubuntu/20261208T000000Z/",
+    "licenses": "Python PSF license plus individual Ubuntu component copyright/common-license files; image inventory enumerates actual installed versions and locations."
   },
   "infrastructure": [
     {

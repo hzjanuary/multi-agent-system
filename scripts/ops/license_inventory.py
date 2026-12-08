@@ -15,7 +15,30 @@ def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def generate(out: Path, supplements: Path) -> dict:
+def generate(out: Path, supplements: Path, *, os_profile: str = "debian") -> dict:
+    if os_profile == "ubuntu-noble":
+        os_release = Path("/etc/os-release").read_text().splitlines()
+        if "ID=ubuntu" not in os_release or "VERSION_CODENAME=noble" not in os_release:
+            raise ValueError("Ubuntu Noble package provenance mismatch")
+        python_license = Path("/usr/share/doc/python3.12/copyright")
+        source_access = (
+            "Ubuntu CPython: https://launchpad.net/ubuntu/+source/python3.12 ; "
+            "signed package snapshot: "
+            "https://snapshot.ubuntu.com/ubuntu/20261208T000000Z"
+        )
+        subprocess.run(
+            ["dpkg-query", "-S", "/usr/bin/python3.12"],
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+    elif os_profile == "debian":
+        python_license = Path("/usr/local/lib/python3.12/LICENSE.txt")
+        source_access = (
+            "Debian source packages: https://sources.debian.org/ ; "
+            "Python: https://www.python.org/downloads/source/"
+        )
+    else:
+        raise ValueError("unsupported OS license profile")
     out.mkdir(parents=True, exist_ok=True)
     source = json.loads((supplements / "sources.json").read_text())
     sources = source["sources"]
@@ -153,13 +176,13 @@ def generate(out: Path, supplements: Path) -> dict:
         "os": {
             "packages": os_packages,
             "common_license_directory": "/usr/share/common-licenses",
-            "python_base_license": "/usr/local/lib/python3.12/LICENSE.txt",
-            "source_access": "Debian source packages: https://sources.debian.org/ ; Python: https://www.python.org/downloads/source/",
+            "python_base_license": str(python_license),
+            "source_access": source_access,
         },
         "deployment_stack": stack,
         "claim": "License declarations and notice integrity are recorded; no universal legal compatibility or enterprise certification is asserted.",
     }
-    if not Path("/usr/local/lib/python3.12/LICENSE.txt").is_file():
+    if not python_license.is_file():
         raise ValueError("Python base license missing")
     (out / "inventory.json").write_text(
         json.dumps(inventory, indent=2, sort_keys=True) + "\n"
@@ -171,8 +194,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--supplements", type=Path, required=True)
+    parser.add_argument(
+        "--os-profile", choices=("debian", "ubuntu-noble"), default="debian"
+    )
     args = parser.parse_args()
-    inventory = generate(args.output, args.supplements)
+    inventory = generate(args.output, args.supplements, os_profile=args.os_profile)
     print(
         json.dumps(
             {

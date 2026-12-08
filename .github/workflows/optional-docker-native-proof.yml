@@ -1,0 +1,55 @@
+name: Optional Docker-native PostgreSQL proof (not release)
+on:
+  pull_request:
+    paths:
+      - .github/workflows/optional-docker-native-proof.yml
+      - release/docker-native-proof/**
+      - release/optional-stack/trivy-tool.json
+      - release/optional-stack/archive_gate.py
+      - scripts/ops/release_security.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  optional-docker-native-linux-amd64:
+    if: >-
+      github.repository == 'hzjanuary/multi-agent-system' &&
+      ((github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        github.event.pull_request.head.ref == 'experiment/optional-noble-stack' &&
+        github.event.pull_request.base.repo.full_name == github.repository &&
+        github.event.pull_request.base.ref == 'main') ||
+       (github.event_name == 'workflow_dispatch' &&
+        github.ref == 'refs/heads/experiment/optional-noble-stack'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Source discipline and synthetic archive unit fixtures
+        run: |
+          git diff --check
+          python3 scripts/ops/scan_secrets.py --strict --allow-approved-fixtures
+          python3 scripts/ops/release_artifacts.py index
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s release/docker-native-proof -p verify_pg_fixture.py
+      - name: Exact native Docker artifact, Trivy scans and fresh plus legacy synthetic DB
+        run: bash release/docker-native-proof/verify_hosted.sh "$RUNNER_TEMP/maos-pg-native"
+      - name: Retain explicitly scoped proof only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: maos-pg-native-proof-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            ${{ runner.temp }}/maos-pg-native/proof/SHA256SUMS
+            ${{ runner.temp }}/maos-pg-native/proof/source-sha.txt
+            ${{ runner.temp }}/maos-pg-native/proof/docker-server-version.txt
+            ${{ runner.temp }}/maos-pg-native/proof/native-archive-verification.json
+            ${{ runner.temp }}/maos-pg-native/proof/native-trivy-summary.json
+            ${{ runner.temp }}/maos-pg-native/proof/smoke.txt
+            ${{ runner.temp }}/maos-pg-native/proof/failure-stage.txt
+          if-no-files-found: warn
+          retention-days: 14

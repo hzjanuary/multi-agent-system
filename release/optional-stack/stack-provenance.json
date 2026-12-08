@@ -1,0 +1,41 @@
+{
+  "project": {
+    "name": "Multi-Agent OS",
+    "license": "MIT",
+    "scope": "Project-owned source only; canonical root LICENSE and NOTICE copied into image"
+  },
+  "python_dependencies": "See actual installed inventory and complete notice files; MPL, Apache, BSD and other declarations are not replaced by MIT.",
+  "base_os": {
+    "image": "ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391",
+    "licenses": "Ubuntu signed Noble dpkg package notices and common licenses. Ubuntu-packaged CPython notice is recorded from /usr/share/doc/python3.12/copyright; no Debian binary is copied.",
+    "snapshot": "20261208T000000Z",
+    "scope": "Isolated experimental artifact only; no change to default release stack."
+  },
+  "infrastructure": [
+    {
+      "component": "PostgreSQL",
+      "image": "locally-verified opt-in postgres.Containerfile; from postgres:16.16-alpine@sha256:5f667e716d3899b935aa34bea216fafc64aab6aa26636dae2db76881b526e614",
+      "license": "PostgreSQL License plus container OS/package licenses",
+      "upstream": "https://www.postgresql.org/about/licence/"
+    },
+    {
+      "component": "Redis 7.4",
+      "image": "locally-verified opt-in redis.Containerfile; from redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe",
+      "license": "RSALv2 OR SSPLv1; source-available, neither is OSI-approved",
+      "upstream": "https://redis.io/legal/licenses/",
+      "disposition": "Retained by explicit SPEC-030 authority; do not describe the entire stack as MIT/OSI-only. Valkey migration is a separate future architectural decision."
+    },
+    {
+      "component": "Optional Ollama",
+      "image": "ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd",
+      "license": "Ollama software terms separate from any operator-installed model weights",
+      "upstream": "https://github.com/ollama/ollama/blob/main/LICENSE",
+      "disposition": "Unchanged original optional service, explicitly outside this independent three-image recipe."
+    }
+  ],
+  "external_models": {
+    "scope": "No model weights distributed. Groq, Cloudflare Workers AI, OpenRouter, Gemini, local-model weights and other endpoints have independent provider/model/data terms.",
+    "privacy": "Self-hosting the runtime does not make remote model processing local. Test opt-ins are not production defaults."
+  },
+  "scope": "Opt-in verification only; no replacement release, engine migration or production evidence."
+}
