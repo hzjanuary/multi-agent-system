@@ -26,10 +26,11 @@ RUN --mount=type=bind,from=stock,source=/usr/local,target=/mnt,ro set -eu; \
             touch -m -r "$reference" "$descendant"; \
         fi; \
     done
-# BuildKit RUN writes temporary /etc mount stubs. Restore the public stock
-# directory as a child under / (not only its contents), with no following RUN.
-# This intermediate FileOp layer belongs only to prepared, not final scratch.
-COPY --link --parents --from=stock /etc /
+# BuildKit RUN writes temporary /etc mount stubs. A literal directory COPY
+# retains stock /etc/mtab without resolving its absent procfs target; the
+# fresh destination's 0755 root:root header matches this exact pinned stock.
+# Keep whole-rootfs verification mandatory; no following RUN before scratch.
+COPY --link --from=stock /etc /etc
 
 # This final rootfs has no stock image ancestry; COPY creates its only filesystem layer.
 # Reconstruct the pinned stock amd64/arm64 Config exactly except for intentional
