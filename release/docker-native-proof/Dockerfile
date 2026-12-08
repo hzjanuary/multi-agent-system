@@ -1,5 +1,6 @@
 # Draft only; not a released image. Build for the Docker daemon's native Linux architecture.
-FROM docker.io/library/postgres:16-alpine@sha256:5f667e716d3899b935aa34bea216fafc64aab6aa26636dae2db76881b526e614 AS prepared
+FROM docker.io/library/postgres:16-alpine@sha256:5f667e716d3899b935aa34bea216fafc64aab6aa26636dae2db76881b526e614 AS stock
+FROM stock AS prepared
 USER 0:0
 RUN set -eu; \
     test -x /usr/local/bin/gosu; \
@@ -10,6 +11,20 @@ RUN set -eu; \
     test ! -e /usr/local/share/licenses/postgresql/COPYRIGHT; \
     rm /usr/local/bin/gosu /usr/local/bin/su-exec
 COPY --chmod=0644 POSTGRESQL-COPYRIGHT /usr/local/share/licenses/postgresql/COPYRIGHT
+# rm/COPY stamp their parent directories. Restore the pinned stock timestamp
+# for each existing ancestor without copying stock files back or changing any
+# permissions, owners, xattrs, or link targets. The mount isn't an image layer.
+RUN --mount=type=bind,from=stock,source=/usr/local,target=/mnt,ro set -eu; \
+    for relative in . bin share share/licenses share/licenses/postgresql; do \
+        reference="/mnt/$relative"; \
+        descendant="/usr/local/$relative"; \
+        if test -d "$reference"; then \
+            test ! -L "$reference"; \
+            test -d "$descendant"; \
+            test ! -L "$descendant"; \
+            touch -m -r "$reference" "$descendant"; \
+        fi; \
+    done
 
 # This final rootfs has no stock image ancestry; COPY creates its only filesystem layer.
 # Reconstruct the pinned stock amd64/arm64 Config exactly except for intentional

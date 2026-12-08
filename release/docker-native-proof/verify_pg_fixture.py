@@ -21,6 +21,10 @@ def t(entries):
             m.uid, m.gid = 70, 70
             m.mode = 0o644
             m.mtime = 1700000000
+            if isinstance(value, tuple) and isinstance(value[1], dict):
+                value, metadata = value
+                for k, v in metadata.items():
+                    setattr(m, k, v)
             if isinstance(value, str):
                 m.type = tarfile.SYMTYPE
                 m.linkname = value
@@ -91,7 +95,15 @@ class Fixture(unittest.TestCase):
                 verify({**after, "usr/local/bin/misnamed": before[gate.GOSU]}, candidate)
             with self.assertRaisesRegex(ValueError, "metadata or bytes differ"):
                 verify({**after, "usr/bin/dummy": b"changed"}, candidate)
-            with self.assertRaisesRegex(ValueError, "hardlink membership"):
+            metadata_drift = (
+                {"mode": 0o755}, {"uid": 71}, {"gid": 71}, {"mtime": 1700000001},
+                {"pax_headers": {"SCHILY.xattr.user.proof": "fixture-xattr"}},
+            )
+            for change in metadata_drift:
+                with self.subTest(change=change):
+                    with self.assertRaisesRegex(ValueError, "stock filesystem metadata or bytes differ"):
+                        verify({**after, "usr/bin/dummy": (b"bin", change)}, candidate)
+            with self.assertRaisesRegex(ValueError, "stock filesystem metadata or bytes differ"):
                 verify({**after, "usr/bin/dummy2": after["usr/bin/dummy"]}, candidate)
             with self.assertRaisesRegex(ValueError, "stock runtime config"):
                 verify(after, {**deepcopy(candidate), "User": "0:0"})

@@ -244,10 +244,24 @@ def verify(stock_tar, trial_tar, revision, architecture, expected_id):
     check(dest[PG_LICENSE].content == LICENSE_SHA and dest[PG_LICENSE].mode == 0o644, "PostgreSQL license differs")
     check(dest[ENTRY].content == ENTRY_SHA, "stock entrypoint differs")
     check("lib/apk/db/installed" in dest, "missing Alpine package inventory")
-    for name in set(orig) & set(dest):
-        check(orig[name] == dest[name], "stock filesystem metadata or bytes differ: " + name)
-        if name in orig_links:
-            check((orig_links[name] - {GOSU, SU_EXEC}) == dest_links.get(name), "stock hardlink membership differs: " + name)
+    differences = []
+    for name in sorted(set(orig) & set(dest)):
+        old_entry, new_entry = orig[name], dest[name]
+        fields = [
+            f.name for f in dataclasses.fields(Item)
+            if getattr(old_entry, f.name) != getattr(new_entry, f.name)
+        ]
+        if name in orig_links and (orig_links[name] - {GOSU, SU_EXEC}) != dest_links.get(name):
+            fields.append("hardlink_membership")
+        if fields:
+            differences.append({"stock_path": name, "differing_fields": fields})
+    if differences:
+        # Sort and cap diagnostics; do not emit values, content, xattrs, path
+        # targets or digests. Any original equality failure still blocks.
+        print(json.dumps({"gate": "stock_filesystem", "status": "FAIL",
+                          "count": len(differences), "first": differences[:20]},
+                         sort_keys=True), file=sys.stderr)
+        raise ValueError("stock filesystem metadata or bytes differ")
     print(json.dumps({
         "status": "PASS", "source": revision, "arch": architecture, "image": cid, "stock_config": sid,
         "base": BASE, "candidate_diff_id": trial["rootfs"]["diff_ids"][0],
