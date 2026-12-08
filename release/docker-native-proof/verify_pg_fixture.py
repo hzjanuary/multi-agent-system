@@ -100,23 +100,50 @@ class Fixture(unittest.TestCase):
 
 
     def test_diagnostic_remains_strict_and_has_no_raw_env(self):
-        expected = {"Env": ["LANG=official-value"], "User": "70:70"}
-        observed = {"Env": ["LANG=sentinel-private-value", "UNEXPECTED_SENTINEL=do-not-log"],
+        expected = {"Env": ["LANG=official-value"], "User": "70:70",
+                    "Entrypoint": ["docker-entrypoint.sh"], "Cmd": ["postgres"]}
+        observed = {**expected, "Env": ["LANG=sentinel-private-value", "UNEXPECTED_SENTINEL=do-not-log"],
                     "User": "70:70", "ArgsEscaped": True, "UnrecognizedSentinel": []}
         sink = io.StringIO()
         with redirect_stderr(sink), self.assertRaisesRegex(ValueError, "stock runtime config"):
-            gate.compare_runtime_config(expected, observed)
+            gate.compare_runtime_config(expected, observed, os_name="linux", architecture="amd64")
         log = sink.getvalue()
         for value in ("official-value", "sentinel-private-value", "UNEXPECTED_SENTINEL",
                       "do-not-log", "UnrecognizedSentinel"):
             self.assertNotIn(value, log)
         fields = json.loads(log)["differences"]
-        self.assertEqual(fields["ArgsEscaped"]["expected"], {"present": False})
-        self.assertIs(fields["ArgsEscaped"]["observed"]["public_builder_flag"], True)
+        self.assertNotIn("ArgsEscaped", fields)
         self.assertEqual(fields["Env"]["observed_items"]["unknown_count"], 1)
         self.assertEqual(fields["Env"]["observed_items"]["known"]["LANG"][0]["index"], 0)
         self.assertNotIn("User", fields)
-        gate.compare_runtime_config(expected, {**expected, "ArgsEscaped": False})
+
+    def test_legacy_marker_only_native_exact_exec_form(self):
+        expected = {"Entrypoint": ["docker-entrypoint.sh"], "Cmd": ["postgres"]}
+        compare = gate.compare_runtime_config
+        for arch in ("amd64", "arm64"):
+            for flag in (False, True):
+                compare(expected, {**expected, "ArgsEscaped": flag},
+                        os_name="linux", architecture=arch)
+        bad = (
+            ("windows", "amd64", {}),
+            ("linux", "386", {}),
+            ("linux", "amd64", {"Entrypoint": []}),
+            ("linux", "amd64", {"Entrypoint": ["sh", "-c", "docker-entrypoint.sh"]}),
+            ("linux", "amd64", {"Cmd": ["postgres", "-c", "some-setting"]}),
+            ("linux", "amd64", {"Cmd": ["not-postgres"]}),
+            ("linux", "amd64", {"Env": ["UNRELATED=safe-fixture"]}),
+            ("linux", "amd64", {"ArgsEscaped": "true"}),
+            ("linux", "amd64", {"ArgsEscaped": 1}),
+            ("linux", "amd64", {"ArgsEscaped": None}),
+        )
+        for os_name, arch, changes in bad:
+            with self.subTest(os_name=os_name, arch=arch, changes=changes):
+                with redirect_stderr(io.StringIO()), self.assertRaisesRegex(ValueError, "stock runtime config"):
+                    compare(expected, {**expected, "ArgsEscaped": True, **changes},
+                            os_name=os_name, architecture=arch)
+        with redirect_stderr(io.StringIO()), self.assertRaisesRegex(ValueError, "stock runtime config"):
+            invalid = {**expected, "ArgsEscaped": "true"}
+            compare(invalid, invalid, os_name="linux", architecture="amd64")
 
 
 if __name__ == "__main__":

@@ -58,6 +58,7 @@ check_live() {
     local n=$1 image=$2
     test "$(docker inspect --format '{{.Image}}' "$n")" = "$(docker image inspect --format '{{.Id}}' "$image")"
     test "$(docker inspect --format '{{.HostConfig.NetworkMode}}' "$n")" = none
+    test "$(docker inspect --format '{{json .Path}} {{json .Args}}' "$n")" = '"docker-entrypoint.sh" ["postgres"]'
     test -z "$(docker port "$n")"
     local count
     for ((count=1; count<=45; count++)); do

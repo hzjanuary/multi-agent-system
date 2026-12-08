@@ -147,11 +147,22 @@ def read_layer(archive, state, links, *, forbid_whiteouts=False):
 
 
 
-def compare_runtime_config(expected, observed):
-    # Deliberately diagnostic only: preserve the previous exact equality and
-    # its one pre-existing representation normalization. Never log values.
-    actual = {k: v for k, v in observed.items() if not (k == "ArgsEscaped" and v is False)}
-    if actual == expected:
+def compare_runtime_config(expected, observed, *, os_name, architecture):
+    # Docker BuildKit writes ArgsEscaped even for exec-form CMD. In native
+    # Linux it has no argv effect (OCI image-spec Windows compatibility).
+    # Recognize just that marker after validating both exact PostgreSQL argv
+    # vectors. Non-boolean, wrong argv, wrong OS/arch and other drift fail.
+    valid_flags = all("ArgsEscaped" not in cfg or type(cfg["ArgsEscaped"]) is bool
+                      for cfg in (expected, observed))
+    native_exec = os_name == "linux" and architecture in STOCK_IDS and all(
+        cfg.get("Entrypoint") == ["docker-entrypoint.sh"] and cfg.get("Cmd") == ["postgres"]
+        for cfg in (expected, observed)
+    )
+    actual = observed
+    if native_exec and valid_flags:
+        actual = {k: v for k, v in observed.items() if k != "ArgsEscaped"}
+        expected = {k: v for k, v in expected.items() if k != "ArgsEscaped"}
+    if actual == expected and valid_flags:
         return
 
     def fingerprint(value):
@@ -221,7 +232,8 @@ def verify(stock_tar, trial_tar, revision, architecture, expected_id):
         "org.opencontainers.image.revision": revision,
         "org.opencontainers.image.title": "Multi-Agent OS PostgreSQL 16 nonroot",
     }
-    compare_runtime_config(expected_config, trial["config"])
+    compare_runtime_config(expected_config, trial["config"], os_name=trial["os"],
+                           architecture=trial["architecture"])
     check(orig[GOSU].kind == tarfile.REGTYPE and orig[SU_EXEC].kind == tarfile.SYMTYPE and orig[SU_EXEC].content == "gosu", "stock helper changed")
     for image_path, entry in dest.items():
         check("gosu" not in PurePosixPath(image_path).name.lower() and not (
