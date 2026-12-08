@@ -1,0 +1,103 @@
+"""Positive and negative synthetic archive checks, zero Docker interaction."""
+from contextlib import redirect_stdout
+from copy import deepcopy
+import gzip
+import hashlib
+import io
+import json
+from pathlib import Path
+import tarfile
+from tempfile import TemporaryDirectory
+import unittest
+
+import verify_pg_archive as gate
+
+
+def t(entries):
+    data = io.BytesIO()
+    with tarfile.open(fileobj=data, mode='w') as ar:
+        for name, value in entries.items():
+            m = tarfile.TarInfo(name)
+            m.uid, m.gid = 70, 70
+            m.mode = 0o644
+            m.mtime = 1700000000
+            if isinstance(value, str):
+                m.type = tarfile.SYMTYPE
+                m.linkname = value
+                ar.addfile(m)
+            elif isinstance(value, tuple):
+                m.type = value[0]
+                m.linkname = value[1]
+                ar.addfile(m)
+            else:
+                m.size = len(value)
+                ar.addfile(m, io.BytesIO(value))
+    return data.getvalue()
+
+
+def digest(raw):
+    return "sha256:" + hashlib.sha256(raw).hexdigest()
+
+
+def saved(path, entries, config, *, compressed=False, extra_top=None):
+    layers = [t(entries)] + ([t(extra_top)] if extra_top else [])
+    top = {"os": "linux", "architecture": "amd64", "rootfs": {
+        "type": "layers", "diff_ids": list(map(digest, layers))},
+        "config": config}
+    data = json.dumps(top).encode()
+    names = [f"layers/layer-{i}.tar" for i in range(len(layers))]
+    with tarfile.open(path, 'w') as ar:
+        blobs = {"manifest.json": json.dumps([{"Config": "cfg.json", "Layers": names}]).encode(),
+                 "cfg.json": data}
+        blobs.update(zip(names, [gzip.compress(x) if compressed else x for x in layers]))
+        for label, contents in blobs.items():
+            m = tarfile.TarInfo(label)
+            m.size = len(contents)
+            ar.addfile(m, io.BytesIO(contents))
+    return digest(data)
+
+
+class Fixture(unittest.TestCase):
+    def test_archive(self):
+        revision = "a" * 40
+        config = {"Entrypoint": ["docker-entrypoint.sh"], "Cmd": ["postgres"]}
+        candidate = {**config, "User": "70:70", "Labels": {
+            "org.opencontainers.image.base.name": "docker.io/library/postgres:16-alpine",
+            "org.opencontainers.image.base.digest": gate.BASE,
+            "org.opencontainers.image.source": "https://github.com/hzjanuary/multi-agent-system",
+            "org.opencontainers.image.revision": revision,
+            "org.opencontainers.image.title": "Multi-Agent OS PostgreSQL 16 nonroot",
+        }}
+        shared = {gate.ENTRY: b"entry", "lib/apk/db/installed": b"apk_inventory",
+                  "usr/bin/dummy": b"bin", "usr/bin/dummy2": (tarfile.LNKTYPE, "usr/bin/dummy")}
+        before = {**shared, gate.GOSU: b"gosu example bytes", gate.SU_EXEC: "gosu"}
+        after = {**shared, gate.PG_LICENSE: b"license"}
+        with TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            sid = saved(p / "before.tar", before, config, extra_top={"var/.wh.old": b""})
+            gate.STOCK_IDS["amd64"] = sid
+            gate.LICENSE_SHA = digest(b"license").split(":")[1]
+            gate.ENTRY_SHA = digest(b"entry").split(":")[1]
+
+            def verify(e, cfg, *, compression=False, check_id=None):
+                cid = saved(p / "after.tar", e, cfg, compressed=compression)
+                with redirect_stdout(io.StringIO()):
+                    gate.verify(p / "before.tar", p / "after.tar", revision, "amd64", check_id or cid)
+
+            verify(after, candidate, compression=True)
+            with self.assertRaisesRegex(ValueError, "whiteout"):
+                verify({**after, "usr/local/bin/.wh.gosu": b""}, candidate)
+            with self.assertRaisesRegex(ValueError, "removed helper"):
+                verify({**after, "usr/local/bin/misnamed": before[gate.GOSU]}, candidate)
+            with self.assertRaisesRegex(ValueError, "metadata or bytes differ"):
+                verify({**after, "usr/bin/dummy": b"changed"}, candidate)
+            with self.assertRaisesRegex(ValueError, "hardlink membership"):
+                verify({**after, "usr/bin/dummy2": after["usr/bin/dummy"]}, candidate)
+            with self.assertRaisesRegex(ValueError, "stock runtime config"):
+                verify(after, {**deepcopy(candidate), "User": "0:0"})
+            with self.assertRaisesRegex(ValueError, "actual Docker image ID"):
+                verify(after, candidate, check_id="sha256:"+"b"*64)
+
+
+if __name__ == "__main__":
+    unittest.main()
