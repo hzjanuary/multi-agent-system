@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1.20.0@sha256:26147acbda4f14c5add9946e2fd2ed543fc402884fd75146bd342a7f6271dc1d
 # Draft only; not a released image. Build for the Docker daemon's native Linux architecture.
 FROM docker.io/library/postgres:16-alpine@sha256:5f667e716d3899b935aa34bea216fafc64aab6aa26636dae2db76881b526e614 AS stock
 FROM stock AS prepared
@@ -25,6 +26,10 @@ RUN --mount=type=bind,from=stock,source=/usr/local,target=/mnt,ro set -eu; \
             touch -m -r "$reference" "$descendant"; \
         fi; \
     done
+# BuildKit RUN writes temporary /etc mount stubs. Restore the public stock
+# directory as a child under / (not only its contents), with no following RUN.
+# This intermediate FileOp layer belongs only to prepared, not final scratch.
+COPY --link --parents --from=stock /etc /
 
 # This final rootfs has no stock image ancestry; COPY creates its only filesystem layer.
 # Reconstruct the pinned stock amd64/arm64 Config exactly except for intentional
