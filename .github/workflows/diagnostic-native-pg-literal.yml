@@ -1,0 +1,110 @@
+name: Diagnostic native PostgreSQL archive (no release)
+on:
+  push:
+    branches: [diagnostics/pg-native-literal-copy]
+
+permissions:
+  contents: read
+
+jobs:
+  native-docker-amd64:
+    if: >-
+      github.repository == 'hzjanuary/multi-agent-system' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/diagnostics/pg-native-literal-copy' &&
+      github.event.created &&
+      github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out exact reviewed PostgreSQL candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: f0f69d86859e8965ddcdb6d193efd3d01c3f5fe6
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Check immutable source and run existing offline guards
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = f0f69d86859e8965ddcdb6d193efd3d01c3f5fe6
+          test "$(git rev-parse HEAD^{tree})" = fe420ed10375d1f9e42acb7c134921faf6cdc733
+          test "$(git diff-tree --no-commit-id --name-only -r HEAD)" = release/docker-native-proof/Dockerfile
+          sha256sum -c <<'SUMS'
+          b9eb1f7782524f189386662d1505317a39885a77f98d314c1a5ac26482d90032  release/docker-native-proof/Dockerfile
+          036acbeec3de189a1cf63c53fe1ddc833536630bb92848e51dfa61b96cc8c36f  release/docker-native-proof/verify_pg_archive.py
+          e8d9be5ab0498cb53bfea7f2c4a0967fbc819ef4b92afc7929fb75404b42dfe0  release/docker-native-proof/verify_hosted.sh
+          SUMS
+          git diff --check
+          python3 scripts/ops/scan_secrets.py --strict --allow-approved-fixtures
+          python3 scripts/ops/release_artifacts.py index
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s release/docker-native-proof -p verify_pg_fixture.py
+      - name: Run original strict native proof and publish summary only
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$(uname -s):$(uname -m)" = Linux:x86_64
+          info=$(docker info --format '{{.OSType}}:{{.Architecture}}:{{.Driver}}')
+          [[ "$info" =~ ^linux:(x86_64|amd64):[a-z0-9_-]+$ ]]
+          engine=$(docker version --format '{{.Server.Version}}')
+          [[ "$engine" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          printf 'runner=%s docker=%s source=%s\n' "$info" "$engine" "$(git rev-parse HEAD)"
+          tmp=$(mktemp "$RUNNER_TEMP/maos-native-private.XXXXXX")
+          out="$RUNNER_TEMP/maos-pg-native"
+          trap 'rm -f -- "$tmp"' EXIT
+          rc=0
+          bash release/docker-native-proof/verify_hosted.sh "$out" >"$tmp" 2>&1 || rc=$?
+          python3 - "$out/proof" "$tmp" "$rc" <<'PY'
+          import collections, json, re, sys
+          from pathlib import Path
+          proof, private, rc = Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3])
+          if rc:
+              stages = {"bootstrap", "source", "verified-registry-bases", "native-scratch-build",
+                        "archive-identity-and-lineage", "exact-archive-trivy",
+                        "synthetic-fresh-upgrade-restart-rollback-restore"}
+              stage = "unclassified"
+              if (proof / "failure-stage.txt").is_file():
+                  for line in (proof / "failure-stage.txt").read_text().splitlines():
+                      if line.startswith("stage=") and line[6:] in stages:
+                          stage = line[6:]
+              print(f"status=FAIL stage={stage}")
+              for line in private.read_text(errors="replace").splitlines():
+                  if not line.startswith('{"count": '):
+                      continue
+                  try:
+                      data = json.loads(line)
+                      if data.get("gate") != "stock_filesystem" or data.get("status") != "FAIL":
+                          continue
+                      fields = {"kind", "uid", "gid", "mode", "mtime", "extra", "content",
+                                "device", "hardlink_membership"}
+                      known = collections.Counter(f for s in data["first"]
+                                                  for f in s["differing_fields"] if f in fields)
+                      print(json.dumps({"gate": "stock_filesystem",
+                                        "count": int(data["count"]),
+                                        "safe_first_sample_fields": dict(known)}, sort_keys=True))
+                  except (ValueError, TypeError, KeyError):
+                      continue
+              sys.exit(0)
+          def verify_digest(value):
+              assert re.fullmatch(r"(?:sha256:)?[0-9a-f]{64}", value)
+              return value
+          archive = json.loads((proof / "native-archive-verification.json").read_text())
+          scan = json.loads((proof / "native-trivy-summary.json").read_text())
+          assert archive["status"] == scan["status"] == "PASS"
+          assert archive["image"] == scan["observed_image_id"]
+          assert archive["source"] == scan["source"] == "f0f69d86859e8965ddcdb6d193efd3d01c3f5fe6"
+          assert scan["os_packages"] == 45 and archive["arch"] == "amd64"
+          assert (proof / "smoke.txt").stat().st_size > 0
+          counts = {k: int(scan["counts"][k]) for k in ("CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN")}
+          assert counts["CRITICAL"] == counts["HIGH"] == counts["UNKNOWN"] == 0
+          print(json.dumps({"status": "PASS", "image": verify_digest(archive["image"]),
+                            "archive": verify_digest(scan["archive_sha256"]),
+                            "raw_scan": verify_digest(scan["raw_report_sha256"]),
+                            "sbom": verify_digest(scan["sbom_sha256"]),
+                            "db": verify_digest(scan["trivy_db_sha256"]),
+                            "counts": counts, "os_packages": 45,
+                            "synthetic_runtime": "PASS"}, sort_keys=True))
+          PY
+          exit "$rc"
