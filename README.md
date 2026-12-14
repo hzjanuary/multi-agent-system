@@ -1,6 +1,6 @@
 # Multi-Agent OS
 
-**v0.1.0 — Early Source Preview.** Multi-Agent OS is a headless, self-hosted
+**Early Source Preview.** Multi-Agent OS is a headless, self-hosted
 Python runtime for typed multi-agent workflows. Define agents, deterministic
 tools and approval steps in code, then operate runs through a FastAPI API or CLI.
 This release publishes source code; no prebuilt Docker image or production
@@ -34,13 +34,31 @@ This open-source software is intended for development, experimentation and
 self-hosting. It has not been certified as secure for unrestricted public or
 enterprise production deployment.
 
-The recorded Docker runtime candidate uses **Debian Trixie**. Its latest recorded
-local vulnerability scan contains unresolved OS findings, including **HIGH**
+The historical v0.1.0 source-preview Docker runtime used **Debian Trixie**. Its
+recorded local vulnerability scan contains unresolved OS findings, including **HIGH**
 severity issues: **0 CRITICAL, 40 HIGH, 58 MEDIUM, 60 LOW and 1 UNKNOWN** across
 OS and Python packages. Six HIGH CVEs have affected components present; other
 HIGH rows include unresolved package attribution and concrete component-absence
 evidence. These findings have not been reclassified as fixed. The image security
-gate remains FAIL; source-preview publication is a separate owner decision.
+gate for that Debian artifact remains FAIL; source-preview publication is a
+separate owner decision. The production-backend candidate below is a separate
+artifact. See the candidate evidence below.
+
+**Ubuntu Noble backend candidate (December 2026).** The backend production
+runtime moves to a pinned Ubuntu Noble base and signed packages. Compose
+infrastructure services are unchanged. The runtime lock now uses the upstream
+LangSmith/LangGraph SDK dependency migration away from orjson; the release build
+checks that the replacement imports and orjson is absent.
+
+[Candidate CI run 49272780503](https://github.com/hzjanuary/multi-agent-system/actions/runs/49272780503)
+tested PR head `5a1bee4e` through GitHub's merge candidate `e4931bc5`. Its
+native Linux/amd64 Docker build and isolated Compose clean install passed.
+The pinned Python advisory audit reported no findings. The image scan reported
+0 Critical, 0 High, 119 Medium and 5 Low findings; those lower-severity findings
+remain for review, not waived. This evidence applies only to that candidate and
+its scan date. It does not establish ARM64 or live provider inference, approve
+production exposure, or authorize distribution of a prebuilt image. The dated
+Debian evidence remains historical; the release checklist still applies to new builds.
 
 Before deploying, modifying or exposing this application to the internet,
 review the source, dependencies, container configuration, authentication,
@@ -60,9 +78,14 @@ public issues.
 ## First installation
 
 Prerequisites: Git, Docker Engine and Compose v2 or a compatible newer Compose,
-and access to PostgreSQL/Redis images and Python package indexes during build.
-The verified container runtime is Debian Trixie on Linux/amd64. Use a fresh,
-isolated database; legacy product databases are not migrated automatically.
+and build access to Docker Hub, GHCR, the signed Ubuntu package snapshot and
+Python package indexes. The backend runtime candidate uses digest-pinned Ubuntu
+24.04 LTS (Noble) and distro CPython 3.12 from the signed 2026-12-14 UTC snapshot.
+The development and requirements stages keep the existing Python/Debian pin.
+Local rootless Podman Linux/amd64 evidence does not establish native Docker,
+ARM64, Docker Desktop, or full-stack release support. PostgreSQL, Redis and the
+optional Ollama profile are unchanged here. Use a fresh, isolated database;
+legacy product databases are not migrated automatically.
 A selected model must already be installed/reachable, or be an explicitly
 configured remote provider. Initialization does not download models or infer.
 

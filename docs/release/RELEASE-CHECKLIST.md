@@ -35,12 +35,15 @@ Root MIT applies to project-owned source. In the runtime image:
   the candidate's root files. No manually maintained duplicate is used.
 - `/app/licenses/inventory.json` lists actual installed Python distributions,
   declared licenses, copied full notices and hashes; OS package versions and
-  `/usr/share/doc/<package>/copyright`; `/usr/share/common-licenses` and
-  `/usr/local/lib/python3.12/LICENSE.txt` remain readable in the base image.
+  `/usr/share/doc/<package>/copyright` and `/usr/share/common-licenses`. The
+  Noble runtime uses Ubuntu-dpkg CPython and records
+  `/usr/share/doc/python3.12/copyright`; the historical Python/Debian image
+  supplied `/usr/local/lib/python3.12/LICENSE.txt`. Check the actual built image,
+  not the historical path.
 - Exact-version supplements and immutable upstream evidence are in
-  `release/third-party/sources.json`. langchain-core 1.4.9 and langsmith 0.10.2
-  wheel/sdist omit their MIT text: the build supplies full verified upstream
-  texts, checks exact versions, and fails if evidence is missing/stale.
+  `release/third-party/sources.json`. For langchain-core 1.4.9 and LangSmith
+  0.16.12 the build retains their exact-version upstream MIT notices, checks
+  installed versions, and fails if evidence is missing or stale.
 - certifi is MPL-2.0: upstream notice, full MPL text and readable unmodified PEM
   source are shipped. Its license does not relicense the application.
 - PostgreSQL, Redis, optional Ollama and base OS have independent licenses.
@@ -59,6 +62,10 @@ registry manifest bytes, verify their SHA256 against the registry digest, review
 version support/advisories/licenses, then update Dockerfile/Compose/CI together.
 Run image, vulnerability and isolated install gates again. Digest pins provide
 content identity, not indefinite support or byte-for-byte image reproducibility.
+For the Noble backend, verify the dated signed archive, Ubuntu package versions,
+and CPython ownership/license separately from the temporary CA and uv builder
+stages. The old Python image still supports dev/requirements/source staging;
+none of its executables, runtime libraries, or package databases enter Noble.
 Poetry lock hashes protect runtime downloads; build tools/pip base state and
 vulnerability DB timestamps remain part of recorded provenance.
 
