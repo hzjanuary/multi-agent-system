@@ -1,0 +1,58 @@
+name: Resolve targeted JSON dependency security update
+on:
+  pull_request:
+    branches:
+      - review/backend-noble-only-dec14
+permissions:
+  contents: read
+jobs:
+  lock_only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Resolve only the requested dependency closure
+        shell: bash
+        run: |
+          set -euo pipefail
+          pip install poetry==1.8.5
+          before="$(mktemp)"
+          cp backend/poetry.lock "$before"
+          python - <<'PY'
+          from pathlib import Path
+          manifest = Path("backend/pyproject.toml")
+          original = manifest.read_text()
+          current = 'langgraph-sdk = ">=0.4.4,<1.0.0"'
+          assert original.count(current) == 1
+          manifest.write_text(original.replace(current, 'langgraph-sdk = "0.4.17"\n# Security floor: replace the unsupported orjson dependency via upstream releases.\nlangsmith = "0.16.12"'))
+          PY
+          poetry -C backend lock --no-update
+          poetry -C backend check --lock
+          python - "$before" <<'PY'
+          import json, sys, tomllib
+          from pathlib import Path
+          def packages(p):
+              d = tomllib.loads(Path(p).read_text())
+              return {q["name"]: q["version"] for q in d["package"]}
+          old, new = packages(sys.argv[1]), packages("backend/poetry.lock")
+          changed = {k:[old.get(k),new.get(k)] for k in sorted(old.keys() | new.keys()) if old.get(k) != new.get(k)}
+          print(json.dumps(changed, indent=2))
+          assert "orjson" not in new and "meteorjson" in new
+          assert new["langgraph-sdk"] == "0.4.17" and new["langsmith"] == "0.16.12"
+          assert len(changed) <= 18, "Unexpectedly broad dependency update"
+          Path("relock-changes.json").write_text(json.dumps(changed, indent=2))
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: targeted-dependency-lock
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            backend/pyproject.toml
+            backend/poetry.lock
+            relock-changes.json
