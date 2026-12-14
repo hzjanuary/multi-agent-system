@@ -1,6 +1,6 @@
 # Multi-Agent OS
 
-**v0.1.0 — Early Source Preview.** Multi-Agent OS is a headless, self-hosted
+**Early Source Preview.** Multi-Agent OS is a headless, self-hosted
 Python runtime for typed multi-agent workflows. Define agents, deterministic
 tools and approval steps in code, then operate runs through a FastAPI API or CLI.
 This release publishes source code; no prebuilt Docker image or production
@@ -42,7 +42,23 @@ HIGH rows include unresolved package attribution and concrete component-absence
 evidence. These findings have not been reclassified as fixed. The image security
 gate for that Debian artifact remains FAIL; source-preview publication is a
 separate owner decision. The production-backend candidate below is a separate
-artifact; it needs its own native Docker, install, and security gate evidence.
+artifact. See the candidate evidence below.
+
+**Ubuntu Noble backend candidate (December 2026).** The backend production
+runtime moves to a pinned Ubuntu Noble base and signed packages. Compose
+infrastructure services are unchanged. The runtime lock now uses the upstream
+LangSmith/LangGraph SDK dependency migration away from orjson; the release build
+checks that the replacement imports and orjson is absent.
+
+[Candidate CI run 49272780503](https://github.com/hzjanuary/multi-agent-system/actions/runs/49272780503)
+tested PR head `5a1bee4e` through GitHub's merge candidate `e4931bc5`. Its
+native Linux/amd64 Docker build and isolated Compose clean install passed.
+The pinned Python advisory audit reported no findings. The image scan reported
+0 Critical, 0 High, 119 Medium and 5 Low findings; those lower-severity findings
+remain for review, not waived. This evidence applies only to that candidate and
+its scan date. It does not establish ARM64 or live provider inference, approve
+production exposure, or authorize distribution of a prebuilt image. The dated
+Debian evidence remains historical; the release checklist still applies to new builds.
 
 Before deploying, modifying or exposing this application to the internet,
 review the source, dependencies, container configuration, authentication,
