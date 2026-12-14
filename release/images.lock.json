@@ -8,7 +8,35 @@
       "digest": "sha256:12316debbfb86890f6b2d825820612741ba527ad5a44e3902759141d572bfe8f",
       "reference": "python:3.12-slim@sha256:12316debbfb86890f6b2d825820612741ba527ad5a44e3902759141d572bfe8f",
       "source": "https://registry-1.docker.io/v2/library/python/manifests/3.12-slim",
-      "verified": "HTTPS registry digest equals SHA256 of exact manifest bytes"
+      "verified": "HTTPS registry digest equals SHA256 of exact manifest bytes",
+      "scope": "Existing development, requirements export, and source staging; no Debian executable or library in the Noble runtime."
+    },
+    {
+      "image": "docker.io/library/ubuntu",
+      "tag": "24.04",
+      "digest": "sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391",
+      "reference": "docker.io/library/ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391",
+      "source": "https://registry-1.docker.io/v2/library/ubuntu/manifests/sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391",
+      "scope": "Production backend runtime only. Signed package snapshot https://snapshot.ubuntu.com/ubuntu/20261208T000000Z/; Ubuntu-dpkg python3.12=3.12.3-1ubuntu0.18.",
+      "verified": "Immutable ref resolved during local Linux/amd64 candidate build; native Docker and other architectures not established by that run."
+    },
+    {
+      "image": "docker.io/library/python",
+      "tag": "3.12.16-slim-trixie",
+      "digest": "sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016",
+      "reference": "docker.io/library/python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016",
+      "source": "https://registry-1.docker.io/v2/library/python/manifests/sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016",
+      "scope": "Temporary read-only public CA bootstrap mount for Ubuntu apt only, not shipped as a runtime layer.",
+      "verified": "Immutable ref resolved during local Linux/amd64 candidate build."
+    },
+    {
+      "image": "ghcr.io/astral-sh/uv",
+      "tag": "0.9.7",
+      "digest": "sha256:ba4857bf2a068e9bc0e64eed8563b065908a4cd6bfb66b531a9c424c8e25e142",
+      "reference": "ghcr.io/astral-sh/uv:0.9.7@sha256:ba4857bf2a068e9bc0e64eed8563b065908a4cd6bfb66b531a9c424c8e25e142",
+      "source": "https://ghcr.io/v2/astral-sh/uv/manifests/sha256:ba4857bf2a068e9bc0e64eed8563b065908a4cd6bfb66b531a9c424c8e25e142",
+      "scope": "Builder only: create Noble-native venv and install hash-locked wheels; uv binary is not shipped.",
+      "verified": "Immutable ref resolved during local Linux/amd64 candidate build."
     },
     {
       "image": "postgres",
