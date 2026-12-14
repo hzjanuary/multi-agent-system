@@ -50,7 +50,7 @@ ENV UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy
 RUN uv venv --python /usr/bin/python3.12 /opt/venv \
  && uv pip install --python /opt/venv/bin/python --no-deps --require-hashes --only-binary=:all: --no-cache -r /requirements.txt \
  && uv pip check --python /opt/venv/bin/python \
- && /opt/venv/bin/python -c "import importlib.util as u,asyncpg,cffi,greenlet,pydantic_core,uvloop; assert all(u.find_spec(name) is None for name in ('pip', 'poetry', 'ensurepip'))"
+ && /opt/venv/bin/python -c "import importlib.util as u,asyncpg,cffi,greenlet,meteorjson,pydantic_core,uvloop; assert all(u.find_spec(name) is None for name in ('pip', 'poetry', 'ensurepip', 'orjson'))"
 
 COPY scripts/ops/license_inventory.py /tmp/license_inventory.py
 COPY release/third-party /tmp/third-party

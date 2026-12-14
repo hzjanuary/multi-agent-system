@@ -41,9 +41,9 @@ Root MIT applies to project-owned source. In the runtime image:
   supplied `/usr/local/lib/python3.12/LICENSE.txt`. Check the actual built image,
   not the historical path.
 - Exact-version supplements and immutable upstream evidence are in
-  `release/third-party/sources.json`. langchain-core 1.4.9 and langsmith 0.10.2
-  wheel/sdist omit their MIT text: the build supplies full verified upstream
-  texts, checks exact versions, and fails if evidence is missing/stale.
+  `release/third-party/sources.json`. For langchain-core 1.4.9 and LangSmith
+  0.16.12 the build retains their exact-version upstream MIT notices, checks
+  installed versions, and fails if evidence is missing or stale.
 - certifi is MPL-2.0: upstream notice, full MPL text and readable unmodified PEM
   source are shipped. Its license does not relicense the application.
 - PostgreSQL, Redis, optional Ollama and base OS have independent licenses.

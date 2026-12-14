@@ -25,15 +25,15 @@
     },
     {
       "package": "langsmith",
-      "version": "0.10.2",
+      "version": "0.16.12",
       "license": "MIT",
-      "file": "release/third-party/langsmith-0.10.2-LICENSE",
-      "sha256": "34e0b9842c7a31d34e53bc7eb224e81e07a34996106e029bbc72dea2d449f496",
-      "upstream_url": "https://raw.githubusercontent.com/langchain-ai/langsmith-sdk/687fc8d527a28504432f52bd08c75f2894c209fe/LICENSE",
-      "upstream_revision": "687fc8d527a28504432f52bd08c75f2894c209fe",
-      "version_evidence_url": "https://raw.githubusercontent.com/langchain-ai/langsmith-sdk/687fc8d527a28504432f52bd08c75f2894c209fe/python/langsmith/__init__.py",
-      "version_evidence_sha256": "2748a9ee0e346d087f3e351cd1b38196c413155d2e7dac58859f34e5d561d11b",
-      "reason": "Wheel and exact-version sdist do not include a license file; supplement full upstream MIT text from immutable version-matching release commit."
+      "file": "release/third-party/langsmith-0.16.12-LICENSE",
+      "sha256": "b309deba813e5bef2c128236a105d0eb74197aaf4ede3861730bdc0e5c5edfbb",
+      "upstream_url": "https://raw.githubusercontent.com/langchain-ai/langsmith-python/7cff4801efc59c8b45aa74df4873fc1274cdf683/LICENSE",
+      "upstream_revision": "7cff4801efc59c8b45aa74df4873fc1274cdf683",
+      "version_evidence_url": "https://raw.githubusercontent.com/langchain-ai/langsmith-python/7cff4801efc59c8b45aa74df4873fc1274cdf683/pyproject.toml",
+      "version_evidence_sha256": "ef0a92a007843e55196c464a3a7414eb26d7fa1afef9210b49e844adc38ac35b",
+      "reason": "Retain the complete upstream MIT notice from the immutable PyPI-attested release commit; the runtime gate verifies any bundled notice as well."
     }
   ],
   "license_references": [
