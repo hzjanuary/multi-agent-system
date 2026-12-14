@@ -208,9 +208,9 @@ campaigns are closed and their budgets must not be reused.
 
 See [acceptance evidence](docs/release/verification.md),
 [extending workflows](docs/extending.md) and [CONTRIBUTING](CONTRIBUTING.md).
-Tests use test-only doubles; no fake production provider is selectable. The
-source-preview tag `v0.1.0` identifies this publication milestone; the retained
-CLI/package version is `0.2.0` from the headless implementation.
+Tests use test-only doubles; no fake production provider is selectable. The latest source-only prerelease is [v0.1.1](https://github.com/hzjanuary/multi-agent-system/releases/tag/v0.1.1),
+with GitHub-generated source archives only and no prebuilt images. The historical
+`v0.1.0` tag remains available; the CLI/package version is still `0.2.0`.
 
 ## License and history
 
