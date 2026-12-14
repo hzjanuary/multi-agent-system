@@ -64,7 +64,7 @@ public issues.
 Prerequisites: Git, Docker Engine and Compose v2 or a compatible newer Compose,
 and build access to Docker Hub, GHCR, the signed Ubuntu package snapshot and
 Python package indexes. The backend runtime candidate uses digest-pinned Ubuntu
-24.04 LTS (Noble) and distro CPython 3.12 from the signed 2026-12-08 UTC snapshot.
+24.04 LTS (Noble) and distro CPython 3.12 from the signed 2026-12-14 UTC snapshot.
 The development and requirements stages keep the existing Python/Debian pin.
 Local rootless Podman Linux/amd64 evidence does not establish native Docker,
 ARM64, Docker Desktop, or full-stack release support. PostgreSQL, Redis and the

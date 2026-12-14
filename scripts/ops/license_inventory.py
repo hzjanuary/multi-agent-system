@@ -24,7 +24,7 @@ def generate(out: Path, supplements: Path, *, os_profile: str = "debian") -> dic
         source_access = (
             "Ubuntu CPython: https://launchpad.net/ubuntu/+source/python3.12 ; "
             "signed package snapshot: "
-            "https://snapshot.ubuntu.com/ubuntu/20261208T000000Z"
+            "https://snapshot.ubuntu.com/ubuntu/20261214T000000Z"
         )
         subprocess.run(
             ["dpkg-query", "-S", "/usr/bin/python3.12"],

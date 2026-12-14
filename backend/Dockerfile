@@ -21,16 +21,18 @@ RUN poetry export --only main --format requirements.txt --output /requirements.t
 
 FROM ghcr.io/astral-sh/uv:0.9.7@sha256:ba4857bf2a068e9bc0e64eed8563b065908a4cd6bfb66b531a9c424c8e25e142 AS uv-build-tool
 FROM docker.io/library/python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS ubuntu-bootstrap-certs
+# USN-9730-1: use the signed Noble glibc packages, not inherited base versions.
 FROM docker.io/library/ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS runtime-os
 RUN --mount=type=bind,from=ubuntu-bootstrap-certs,source=/etc/ssl/certs/ca-certificates.crt,target=/tmp/bootstrap-ca-certificates.crt,ro \
-    printf 'Types: deb\nURIs: https://snapshot.ubuntu.com/ubuntu/20261208T000000Z/\nSuites: noble noble-updates noble-security\nComponents: main\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' > /etc/apt/sources.list.d/ubuntu.sources \
+    printf 'Types: deb\nURIs: https://snapshot.ubuntu.com/ubuntu/20261214T000000Z/\nSuites: noble noble-updates noble-security\nComponents: main\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' > /etc/apt/sources.list.d/ubuntu.sources \
  && test -z "$(grep -hE '^[[:space:]]*deb([[:space:]]|-src)' /etc/apt/sources.list 2>/dev/null || :)" \
  && apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=/dev/null -o Acquire::https::CaInfo=/tmp/bootstrap-ca-certificates.crt update \
- && DEBIAN_FRONTEND=noninteractive apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=/dev/null -o Acquire::https::CaInfo=/tmp/bootstrap-ca-certificates.crt install -y --no-install-recommends ca-certificates python3.12=3.12.3-1ubuntu0.18 libstdc++6 libgcc-s1 \
+ && DEBIAN_FRONTEND=noninteractive apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=/dev/null -o Acquire::https::CaInfo=/tmp/bootstrap-ca-certificates.crt install -y --no-install-recommends ca-certificates python3.12=3.12.3-1ubuntu0.18 libstdc++6 libgcc-s1 libc-bin=2.39-0ubuntu8.13 libc6=2.39-0ubuntu8.13 \
  && test -s /etc/ssl/certs/ca-certificates.crt \
  && test -s /usr/share/doc/python3.12/copyright \
  && test -s /var/lib/dpkg/status \
- && dpkg-query -W python3.12 libc6 libstdc++6 libgcc-s1 \
+ && dpkg-query -W python3.12 libc-bin libc6 libstdc++6 libgcc-s1 \
+ && for pkg in libc-bin libc6; do test "$(dpkg-query -W -f='${Version}' "$pkg")" = 2.39-0ubuntu8.13 || exit 1; done \
  && apt-get -s purge mount > /tmp/maos-mount-purge.sim \
  && cat /tmp/maos-mount-purge.sim \
  && test "$(awk '/^(Remv|Purg) /{print $2}' /tmp/maos-mount-purge.sim)" = mount \
