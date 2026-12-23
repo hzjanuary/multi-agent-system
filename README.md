@@ -79,19 +79,11 @@ public issues.
 
 ### CLI preview
 
-![Real XFCE Terminal showing Multi-Agent OS 0.2.0, successful local config initialization, and CLI help for workflow and approval commands.](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/9cd1111cdfc53f72e4d13dab6840ffed2bc701f1/multi-agent-os/overview.png)
+![Native Multi-Agent OS terminal recording showing the CLI version check, temporary config initialization, workflow help, and approval help.](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/9cd1111cdfc53f72e4d13dab6840ffed2bc701f1/multi-agent-os/usage.gif)
 
-<details>
-<summary>Watch the CLI walkthrough (12 seconds, 24 fps)</summary>
-
-![A recording of the CLI version check, temporary configuration initialization, workflow help, and approval help.](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/9cd1111cdfc53f72e4d13dab6840ffed2bc701f1/multi-agent-os/usage.gif)
-
-</details>
-
-The walkthrough checks the CLI version, initializes a private local
-configuration, and inspects the workflow and approval commands. No workflow was
-executed and no model provider was contacted. Follow the installation and
-example commands below to run the application.
+This offline walkthrough initializes a private local configuration and shows
+CLI help for workflows and approvals. No workflow was run and no model provider
+was contacted.
 
 Prerequisites: Git, Docker Engine and Compose v2 or a compatible newer Compose,
 and build access to Docker Hub, GHCR, the signed Ubuntu package snapshot and
