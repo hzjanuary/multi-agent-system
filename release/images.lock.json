@@ -17,7 +17,7 @@
       "digest": "sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391",
       "reference": "docker.io/library/ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391",
       "source": "https://registry-1.docker.io/v2/library/ubuntu/manifests/sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391",
-      "scope": "Production backend runtime only. Signed package snapshot https://snapshot.ubuntu.com/ubuntu/20261214T000000Z/; Ubuntu-dpkg python3.12=3.12.3-1ubuntu0.18 and libc-bin/libc6=2.39-0ubuntu8.13.",
+      "scope": "Production backend runtime only. Signed package snapshot https://snapshot.ubuntu.com/ubuntu/20261214T000000Z/; Ubuntu-dpkg python3.12=3.12.3-1ubuntu0.18 and libc-bin/libc6=2.39-0ubuntu8.13. Signed noble-security snapshot https://snapshot.ubuntu.com/ubuntu/20261218T000000Z/ pins login/passwd=1:4.13+dfsg1-4ubuntu3.4 (USN-9867-1).",
       "verified": "Immutable ref resolved during local Linux/amd64 candidate build; native Docker and other architectures not established by that run."
     },
     {
