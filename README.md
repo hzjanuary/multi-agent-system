@@ -77,6 +77,22 @@ public issues.
 
 ## First installation
 
+### CLI preview
+
+![Offline Multi-Agent OS CLI and registry output showing text_review@1.0.0 and its analyze, review, approve, and assemble nodes.](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/5aca1d810e5652228ac7bd5f9f17c0727baf44ed/multi-agent-os/overview.png)
+
+<details>
+<summary>Watch the CLI walkthrough (10 seconds)</summary>
+
+![Multi-Agent OS CLI walkthrough: initialize private local configuration, inspect the workflow definition, then review the separate approval and resume commands.](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/5aca1d810e5652228ac7bd5f9f17c0727baf44ed/multi-agent-os/usage.gif)
+
+</details>
+
+The configuration and registry screens show actual offline output. The approval
+screen illustrates command syntax: no workflow was executed and no model
+provider was contacted. Follow the installation and example commands below to
+run the application.
+
 Prerequisites: Git, Docker Engine and Compose v2 or a compatible newer Compose,
 and build access to Docker Hub, GHCR, the signed Ubuntu package snapshot and
 Python package indexes. The backend runtime candidate uses digest-pinned Ubuntu
